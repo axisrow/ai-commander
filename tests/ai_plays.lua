@@ -54,6 +54,8 @@ if rawget(_G, "SessionIsActive") and SessionIsActive() then
     ForkThread(function()
         WaitSeconds(3)
         local key = Arg("/ai") or "rush"
+        -- /ai default: the lobby's option is left as it is, and the AI is the one the mod starts with
+        local want = key == "default" and "adaptive" or key
         local sync = rawget(_G, "Sync")
         local ours = sync and sync.AICommander or nil
         local played = ours and ours.players[GetFocusArmy()] or nil
@@ -61,7 +63,7 @@ if rawget(_G, "SessionIsActive") and SessionIsActive() then
             check("with the option off no AI plays for the player", played, nil)
             check("with the option off the mod tells the interface nothing", ours, nil)
         else
-            check("the player's army is played by the AI the lobby chose", played, key)
+            check("the player's army is played by the AI the lobby chose", played, want)
         end
         local sawOrder, orderTick, headTypes, structures = false, nil, {}, 0
         local limit = key == "off" and 650 or 1350
@@ -105,8 +107,10 @@ ForkThread(function()
     import("/lua/ui/menus/main.lua").ButtonSkirmish()
     WaitSeconds(4)
     local lobby = import("/lua/ui/lobby/lobby.lua")
-    -- the mod's option, as the host sets it in the lobby (the lobby must be up for it)
-    lobby.SetGameOptions({AICommanderAI = key}, true)
+    -- the mod's option, as the host sets it in the lobby (the lobby must be up for it); /ai default leaves it
+    if key ~= "default" then
+        lobby.SetGameOptions({AICommanderAI = key}, true)
+    end
     local GUI = upvalue(lobby.SetRuleTitleText, 'GUI')
     local changelog = import("/lua/ui/lobby/changelog/changelogdialog.lua")
     if changelog.IsOpen() then changelog.CloseChangelogDialog() WaitFrames(3) end

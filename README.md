@@ -12,9 +12,10 @@ tried on [FA Remastered](https://github.com/invictus-1/FA-Remastered) on a Mac; 
 
 ## What it does
 
-1. **An AI plays for you.** The lobby's option *AI Commander: the AI playing for the players* chooses one of the
-   game's own AIs (Easy, Normal, Adaptive, Rush, Turtle, Tech, Random) or Off, the default. The AI is started on every
-   human army of the game.
+1. **An AI plays for you, as soon as the mod is switched on.** AI: Adaptive is started on every human army of the
+   game from the first moment; nothing has to be set for it. The lobby's option *AI Commander: the AI playing for the
+   players* names another of the game's own AIs (Easy, Normal, Rush, Turtle, Tech, Random) or Off, which turns all of
+   it off.
 2. **Two orders.** **Ctrl-G** (Cmd-G on a Mac) starts *attack an area*, **Ctrl+J** (Cmd+J) *defend an area*. In a mode
    a left click on the ground marks an area: a red ring to attack, a blue one to defend. The mode stays on for the next
    area; the key again or Esc ends it. The panel under the top bar has a button for each mode, *Clear attack* and
@@ -41,7 +42,8 @@ the mod in `ai-commander/`.
 On a Mac the launcher passes its arguments on to the program, so the game is started as
 `<launcher> --mods-folder <this repository>`. Then the mod is switched on in the lobby (Mod manager, among the game
 options) and its option is set there. Started from Steam or Finder without that argument, the program mounts only the
-mods it names itself, and this one is not listed.
+mods it names itself, and this one is not listed. Once the mod is on in the manager, the AI plays and the keys work;
+the lobby's option is needed only to name another AI or to turn it off.
 
 **FAF:** copy `ai-commander/` into the game's mods folder and switch the mod on in the lobby. Not tried.
 
@@ -77,6 +79,8 @@ In short:
 
 - The game loads an AI's builders and base templates only when it has seen an AI brain at the end of its own
   `OnCreateArmyBrain`; a brain switched after that sets the flag itself.
+- The lobby sends an option of a mod to the game only when the host has set it (it fills in defaults for the map's
+  options alone): an option that did not come is the mod's default, decided in the simulation.
 - `type()` answers `cfunction` for the engine's functions.
 - `GetCurrentCommandSource()` keeps the last source that sent commands; it does not say who is calling.
 - The engine's order functions append to what a unit has. A place is a table of three; a patrol is one call per point
@@ -100,8 +104,11 @@ command line is at the top of each file), each with its control (`/ai off`):
 | `player_order_wins.lua` | 7: the player's order reaches the Commander, nothing replaces it while it walks, it stands where it was sent, and the AI takes it back once it has stood idle | 7 |
 | `areas.lua` | 25: two attack areas and one defend area marked by keys and clicks, tanks sent to each and reaching them, a direct order to one of them kept, the attack areas taken back, the game saved and loaded with the AI, the defend area and its ring | 4 |
 
-Read on 2026-12-20 on a Mac, on a build of FA Remastered (`c1fd39f3136b`): each `TEST done: 0 failed`. Not seen without
-a window: the rings and the panel as they look.
+The two files that take the AI as `/ai <key>` are run a third way, `/ai default`: the lobby's option is left as it
+is, as a player leaves it who has set nothing, and Adaptive is to play by itself (3 and 25 more checks).
+
+Read on 2026-12-20 on a Mac, on a build of FA Remastered (`c1fd39f3136b`): each of the eight runs `TEST done: 0
+failed`. Not seen without a window: the rings and the panel as they look.
 
 ## Known limits of this version
 

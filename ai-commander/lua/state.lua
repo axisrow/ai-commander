@@ -342,10 +342,12 @@ local function Watch()
     end)
 end
 
--- the lobby's choice: the key of the AI, or nil for off
+-- the lobby's choice: the key of the AI, or nil for off. The lobby sends an option of a mod only when the host has
+-- set it (it fills in defaults for the map's options alone), so an option that did not come means the default AI.
 function Chosen()
     local key = (ScenarioInfo.Options or {}).AICommanderAI
-    if key and key ~= 'off' then return key end
+    if key == nil or key == '' then return 'adaptive' end
+    if key ~= 'off' then return key end
     return nil
 end
 

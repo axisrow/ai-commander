@@ -118,6 +118,9 @@ end
 if rawget(_G, "SessionIsActive") and SessionIsActive() then
     ForkThread(function()
         WaitSeconds(3)
+        -- /ai default: the lobby's option is left as it is, and the AI is the one the mod starts with
+        local key = Arg("/ai") or "rush"
+        local want = key == "default" and "adaptive" or key
         -- a loaded game: the AI, the defend area and its ring are to be back
         if rawget(_G, "moho64ui_loadedGame") then
             local saved = GetFrontEndData(kData) or {}
@@ -129,7 +132,7 @@ if rawget(_G, "SessionIsActive") and SessionIsActive() then
             end
             WaitFrames(60)
             local ours = Shown()
-            check("after the load an AI still plays for the player", ours and ours.players[GetFocusArmy()], "rush")
+            check("after the load an AI still plays for the player", ours and ours.players[GetFocusArmy()], want)
             local attackAreas = Count("attack")
             local defendAreas, defendUnits = Count("defend")
             check("after the load the defend area is back with its units",
@@ -139,7 +142,6 @@ if rawget(_G, "SessionIsActive") and SessionIsActive() then
                 import("/mods/ai-commander/lua/panel.lua").Rings(), defendAreas)
             return Finish()
         end
-        local key = Arg("/ai") or "rush"
         local CommandMode = import("/lua/ui/game/commandmode.lua")
         ConExecute("ui_ScreenEdgeScrollView 0")
         ConExecute("ui_ArrowKeysScrollView 0")
@@ -342,8 +344,9 @@ ForkThread(function()
     import("/lua/ui/menus/main.lua").ButtonSkirmish()
     WaitSeconds(4)
     local lobby = import("/lua/ui/lobby/lobby.lua")
-    -- the mod's options as the host sets them in the lobby: the AI, three units to an area; and cheats, for the tanks
-    lobby.SetGameOptions({AICommanderAI = key, AICommanderGroup = "3", CheatsEnabled = "true"}, true)
+    -- the mod's options as the host sets them in the lobby: the AI (left as it is on /ai default), three units to an
+    -- area; and cheats, for the tanks
+    lobby.SetGameOptions({AICommanderAI = key ~= "default" and key or nil, AICommanderGroup = "3", CheatsEnabled = "true"}, true)
     local GUI = upvalue(lobby.SetRuleTitleText, 'GUI')
     local changelog = import("/lua/ui/lobby/changelog/changelogdialog.lua")
     if changelog.IsOpen() then changelog.CloseChangelogDialog() WaitFrames(3) end

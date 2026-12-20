@@ -2,9 +2,10 @@
 -- The simulation reads them as ScenarioInfo.Options.<key>.
 
 table.insert(globalOpts, {
-    default = 1,
+    -- 4 is AI: Adaptive, which plays as soon as the mod is switched on: nothing has to be set for it
+    default = 4,
     label = "AI Commander: the AI playing for the players",
-    help = "An AI plays every human army of this game: it builds and attacks for the player, the player points at areas to attack or to defend, and the player's own orders always come first",
+    help = "An AI plays every human army of this game as soon as the mod is on: it builds and attacks for the player, the player points at areas to attack or to defend, and the player's own orders always come first. Off turns all of it off",
     key = 'AICommanderAI',
     bUseKeyAsValueInScenarioInfo = true,
     value_text = "",
