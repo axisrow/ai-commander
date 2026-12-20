@@ -1,7 +1,10 @@
 -- AI Commander: a unit the player has ordered carries out the player's order, not the AI's. Without a window, on a
 -- program of FA Remastered that sees the mod's folder. The skirmish is launched from the lobby with the mod's option
 -- set; in the game the player's Commander is sent away by a right click of the engine's own input events, and its
--- queue is watched until it stands.
+-- queue is watched until it stands. An opponent AI sits in the second slot: with one team alone the lobby puts the
+-- victory condition aside, and the game's own victory condition is what must go on seeing a Commander the player has
+-- ordered (read in a window on 2026-12-21: the player ordered the Commander to build and the army was declared defeated
+-- at once, for the mod hid a locked unit from every reader of the brain's lists).
 --   moho64ui --init <init.lua> --own ui/data --mods-folder <this repository> --prefs <a copy> --stage frontend
 --            --size 1920x1080 --quiet --no-world --lua <this repository>/tests/player_order_wins.lua
 --            --game-lua <this repository>/tests/player_order_wins.lua --lua-again --frames 60000 --log out.log
@@ -67,6 +70,7 @@ if rawget(_G, "SessionIsActive") and SessionIsActive() then
         check("the player's Commander is there", acu ~= nil, true)
         if not acu then return Finish() end
         local p0 = acu:GetPosition()
+        local army = GetFocusArmy()
         -- the interface must be up and its view able to name a point of the world before the world can be pointed
         -- at; the game may run much faster than its seconds when nothing holds the program back, so frames are
         -- waited for, not seconds
@@ -97,6 +101,11 @@ if rawget(_G, "SessionIsActive") and SessionIsActive() then
         local h = queue[1]
         check("the player's order reaches the Commander",
             table.getn(queue) > 0 and string.lower(tostring(h.type)) == "move" and near(h.position, target, 2), true)
+        -- the victory condition of the game looks every half a second; an army that is declared defeated is left by the
+        -- interface (the player becomes an observer)
+        WaitSeconds(1)
+        check("the player's army is not declared defeated while the Commander carries the player's order",
+            GetFocusArmy(), army)
         local replaced, sawLock, arrived, replacedBy = 0, false, nil, {}
         -- while the Commander carries the player's order nothing else may stand at the head of its queue; once it
         -- stands where it was sent, the order is done and the AI may take the Commander again
@@ -162,6 +171,11 @@ ForkThread(function()
     import("/lua/ui/menus/main.lua").ButtonSkirmish()
     WaitSeconds(4)
     local lobby = import("/lua/ui/lobby/lobby.lua")
+    -- an opponent takes the second slot, as the lobby's own "Fill Slots" does; without a second team the game starts
+    -- with the victory condition put aside
+    local HostUtils = upvalue(lobby.InitHostUtils, "HostUtils")
+    HostUtils.SetSlotClosed(2, false)
+    HostUtils.AddAI("AI Opponent", "adaptive", 2)
     -- the mod's option, as the host sets it in the lobby (the lobby must be up for it)
     lobby.SetGameOptions({AICommanderAI = key}, true)
     local GUI = upvalue(lobby.SetRuleTitleText, 'GUI')

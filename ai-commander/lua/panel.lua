@@ -138,7 +138,7 @@ local function Refresh()
     end
     local on = Areas.IsOn()
     if on then
-        text = 'Click on the ground: an area to ' .. words[on] .. '. The key again or Esc ends.   '
+        text = 'Click on the ground: an area to ' .. words[on] .. '; Shift: several. The key again or Esc ends.   '
     end
     text = text .. 'Attack: ' .. n.attack[1] .. ' areas, ' .. n.attack[2] .. ' units    Defend: ' .. n.defend[1]
         .. ' areas, ' .. n.defend[2] .. ' units'

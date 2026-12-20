@@ -1,9 +1,10 @@
 -- AI Commander: the areas (rules 2 and 3) and a direct order in spite of them (rule 4). Without a window, on a
 -- program of FA Remastered that sees the mod's folder. The skirmish is launched from the lobby with the mod's options
 -- set and with cheats on (ten tanks are made for the player as the engine's own checks make units); the areas are
--- marked by the engine's own key and click events; the panel's own button is clicked as a player clicks it. At the
--- end the game is saved and loaded from the main menu: the AI, the defend area with its units, its marker and its
--- ring are to be back. With -- /picture 1 the check ends where the areas stand, for the program's --screenshot.
+-- marked by the engine's own key and click events, Shift held for the second one; the panel's own button is clicked as
+-- a player clicks it. At the end the game is saved and loaded from the main menu: the AI, the defend area with its
+-- units, its marker and its ring are to be back. With -- /picture 1 the check ends where the areas stand, for the
+-- program's --screenshot.
 --   moho64ui --init <init.lua> --own ui/data --mods-folder <this repository> --prefs <a copy> --stage frontend
 --            --size 1920x1080 --quiet --no-world --lua <this repository>/tests/areas.lua
 --            --game-lua <this repository>/tests/areas.lua --lua-again --frames 60000 --log out.log -- /ai rush
@@ -192,7 +193,9 @@ if rawget(_G, "SessionIsActive") and SessionIsActive() then
             end
         end
         LOG("TEST note: the camera at zoom " .. tostring(zoomUsed or 400))
-        -- attack areas: Ctrl-G, two clicks, Ctrl-G again
+        -- attack areas: Ctrl-G, a click: the area is marked and the mode ends; Ctrl-G again with Shift held: the mode
+        -- stays on for the next area (read in a window on 2026-12-21: with the mode staying on after every click, a
+        -- click meant for something else marked an area too)
         moho64ui_Key("g", "Ctrl")
         WaitFrames(10)
         if key == "off" then
@@ -205,20 +208,44 @@ if rawget(_G, "SessionIsActive") and SessionIsActive() then
         end
         check("Ctrl-G turns the order mode on", CommandMode.InCommandMode(), true)
         local a1 = Click(p0, 45, 0)
-        check("the mode stays on for the next area", CommandMode.InCommandMode(), true)
+        check("a click marks the area and ends the order mode", CommandMode.InCommandMode(), false)
+        moho64ui_Key("g", "Ctrl")
+        WaitFrames(10)
+        moho64ui_Key(306, "Shift", "down")
+        WaitSeconds(0.2)
+        LOG("TEST note: Shift held for the next click: " .. tostring(IsKeyDown("Shift")))
         local a2 = Click(p0, 0, 45)
+        check("with Shift held the mode stays on for the next area", CommandMode.InCommandMode(), true)
+        moho64ui_Key(306, "", "up")
+        WaitSeconds(0.2)
         moho64ui_Key("g", "Ctrl")
         WaitFrames(10)
         check("the key again ends the order mode", CommandMode.InCommandMode(), false)
 
-        -- a defend area: Ctrl-J, a click, Ctrl-J again
+        -- a defend area: Ctrl-J, a click: the area is marked and the mode ends
         moho64ui_Key("j", "Ctrl")
         WaitFrames(10)
         check("Ctrl-J turns the order mode on", CommandMode.InCommandMode(), true)
         local d1 = Click(p0, -45, 0)
-        moho64ui_Key("j", "Ctrl")
+        check("a click marks the defend area and ends the order mode", CommandMode.InCommandMode(), false)
+
+        -- the engine ends the game's ping mode at a right click and at a changed selection as at a click, and its own
+        -- ping mode pings then too; for the mod only the click is a mark
+        moho64ui_Key("g", "Ctrl")
         WaitFrames(10)
-        check("the key again ends the order mode", CommandMode.InCommandMode(), false)
+        local ground, q = Ground(p0, 0, -45)
+        moho64ui_MouseButton("Right", true, q.x, q.y)
+        WaitFrames(2)
+        moho64ui_MouseButton("Right", false, q.x, q.y)
+        WaitFrames(10)
+        check("a right click in the order mode marks nothing", Count("attack"), 2)
+        check("a right click in the order mode ends it", CommandMode.InCommandMode(), false)
+        moho64ui_Key("g", "Ctrl")
+        WaitFrames(10)
+        SelectUnits(nil)
+        WaitFrames(10)
+        check("a changed selection in the order mode marks nothing", Count("attack"), 2)
+        check("a changed selection in the order mode ends it", CommandMode.InCommandMode(), false)
         WaitSeconds(2)
         check("two attack areas are marked", Count("attack"), 2)
         check("one defend area is marked", Count("defend"), 1)
@@ -343,6 +370,16 @@ if rawget(_G, "SessionIsActive") and SessionIsActive() then
             attackAreas, attackUnits = Count("attack")
             defendAreas, defendUnits = Count("defend")
             check("the attack areas are taken back", attackAreas, 0)
+            -- their tanks are let go where they stand: none goes on patrolling round a taken-back area (they did, for a
+            -- patrol never ends of itself, and the AI takes back only units standing idle)
+            local goneOn = 0
+            for _, u in Tanks() do
+                local h = (u:GetCommandQueue() or {})[1]
+                if h and string.lower(tostring(h.type)) == "patrol" and (near(h.position, a1, 21) or near(h.position, a2, 21)) then
+                    goneOn = goneOn + 1
+                end
+            end
+            check("no tank goes on patrolling a taken-back attack area", goneOn, 0)
             check("the markers of the attack areas are gone with them", Shown().marks, 1)
             check("the defend area stands", defendAreas .. " area, " .. defendUnits .. " units", "1 area, 3 units")
 

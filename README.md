@@ -19,18 +19,20 @@ tried on [FA Remastered](https://github.com/invictus-1/FA-Remastered) on a Mac; 
    players* names another of the game's own AIs (Easy, Normal, Rush, Turtle, Tech, Random) or Off, which turns all of
    it off.
 2. **Two orders.** **Ctrl-G** (Cmd-G on a Mac) starts *attack an area*, **Ctrl+J** (Cmd+J) *defend an area*. In a mode
-   a left click on the ground marks an area, and the mode stays on for the next area; the key again or Esc ends it.
+   a left click on the ground marks an area and ends the mode; with Shift held the mode stays on for the next area.
+   A right click, a changed selection, the key again or Esc end the mode without a mark.
    An area shows three things: the game's own marker of such a ping in its middle (the crosshair an attack leaves),
    which stays as long as the area does; a red or a blue ring of the area's radius; and the word ATTACK or DEFEND.
-   *Clear attack* and *Clear defend* take the areas of a kind back, markers and all. The panel with a button for each
-   mode, the two *Clear* buttons and the counts sits under the game's buttons at the top centre.
+   *Clear attack* and *Clear defend* take the areas of a kind back, markers and all; their units stop where they
+   stand and are the AI's again. The panel with a button for each mode, the two *Clear* buttons and the counts sits
+   under the game's buttons at the top centre.
 3. **The AI attacks the enemy as before and keeps your areas.** Each area is kept by up to N land combat units of your
    army: they go there and patrol it, and the fallen are replaced. The units standing idle are taken first, then those
    the AI had already given work: the player's areas come first. The lobby's options name the radius of an area and
    the units in it.
 4. **Your orders come first.** A unit you order directly, whichever way you give the order (a right click, a command
    mode, a build queue), is yours until it has stood idle for two seconds. Meanwhile the AI's orders to it are refused,
-   its searches do not show it, and it leaves any area it was kept in.
+   and it leaves any area it was kept in.
 
 Options → Keys binds the two actions to other keys (`ai_commander_attack`, `ai_commander_defend`).
 
@@ -74,17 +76,23 @@ In short:
   brain itself).
 - **The player's orders.** The engine reports every order the player issues to the interface, whichever way it was
   given. The mod's hook tells the simulation the units, and the simulation holds them.
-- **The locks.** The mod replaces the engine's order functions of the simulation, the orders a platoon and a brain
-  give, and the list by which an AI finds its units. An order of the simulation to a held unit is refused; a
-  platoon's order goes to its free units alone; the list does not show held units.
+- **The locks.** The mod replaces the engine's order functions of the simulation and the orders a platoon and a brain
+  give. An order of the simulation to a held unit is refused; a platoon's order goes to its free units alone. The lists
+  of a brain are not touched: the game's own victory condition reads them too.
 - **The areas.** A thread of the simulation sees to them twice a second.
 
-## What was read on the way (a build of FA Remastered, 2026-12-20)
+## What was read on the way (builds of FA Remastered, 2026-12-20 and 2026-12-21)
 
 - The game loads an AI's builders and base templates only when it has seen an AI brain at the end of its own
   `OnCreateArmyBrain`; a brain switched after that sets the flag itself.
 - The lobby sends an option of a mod to the game only when the host has set it (it fills in defaults for the map's
   options alone): an option that did not come is the mod's default, decided in the simulation.
+- With one team alone the lobby puts the victory condition aside (`sandbox`): a game of one army never runs the victory
+  condition a player gets against an opponent. The order check seats an opponent in the lobby for that.
+- The game's victory condition (`demoralization` by default: an army whose Commander is gone is defeated) looks every
+  half a second into the brain's `GetListOfUnits`. A filter that hid the locked units there from the AI hid the
+  Commander the player had just ordered too, and the army was declared defeated at once, with every unit alive (the
+  fourth play in a window ended that way at 2:20).
 - `type()` answers `cfunction` for the engine's functions.
 - `GetCurrentCommandSource()` keeps the last source that sent commands; it does not say who is calling.
 - The engine's order functions append to what a unit has. A place is a table of three; a patrol is one call per point
@@ -106,23 +114,31 @@ In short:
   area makes on the screen. The game's own pings end after six seconds; a ping's marker (the crosshair) lives as long
   as the thread that pulses it is told to.
 - The engine's Lua has no remainder operator.
+- A patrol never ends of itself, and the AI takes back only units standing idle: units let go from a taken-back area
+  with their patrol kept walking round it for good. They are stopped where they stand now.
+- The order modes are made on the game's ping mode, and the engine ends that at a right click and at a changed
+  selection as at a click (never cancelled; the game's own ping pings then too). The mod marks an area only when a
+  world view has just heard a left press. A mouse event of this engine has no `ButtonName`: the buttons are
+  `event.Modifiers.Left`, `.Right` and `.Middle`.
 
 ## The check
 
 Three files in `tests/`, each run without a window on a program of FA Remastered that sees the mod's folder (the
-command line is at the top of each file), each with its control (`/ai off`):
+command line is at the top of each file), each with its control (`/ai off`). The order check seats an opponent AI in
+the lobby: with one team alone the lobby puts the victory condition aside, and it is the game's real one that must go
+on seeing a Commander the player has ordered.
 
 | File | With the AI (Rush) | Control |
 |---|---|---|
 | `ai_plays.lua` | 3 checks: the player's army is played by the chosen AI; in 130 s an order came to the Commander and a building was made that nobody gave by hand | 4 |
-| `player_order_wins.lua` | 7: the player's order reaches the Commander, nothing replaces it while it walks, it stands where it was sent, and the AI takes it back once it has stood idle | 7 |
-| `areas.lua` | 33: two attack areas and one defend area marked by keys and clicks, each with its marker kept; the panel under the game's top buttons and centred on them; tanks sent to each area and reaching them; a direct order to one of them kept; the attack areas taken back by the panel's own button, clicked as a player clicks it; the game saved and loaded with the AI, the defend area, its marker and its ring | 4 |
+| `player_order_wins.lua` | 8: the player's order reaches the Commander, the army is not declared defeated while it carries the order, nothing replaces it while it walks, it stands where it was sent, and the AI takes it back once it has stood idle | 8 |
+| `areas.lua` | 40: two attack areas and one defend area marked by keys and clicks (Shift held for the second), each with its marker kept; the order mode ends with the click, and a right click or a changed selection ends it without a mark; the panel under the game's top buttons and centred on them; tanks sent to each area and reaching them; a direct order to one of them kept; the attack areas taken back by the panel's own button, clicked as a player clicks it, and their tanks stopped; the game saved and loaded with the AI, the defend area, its marker and its ring | 4 |
 
 The two files that take the AI as `/ai <key>` are run a third way, `/ai default`: the lobby's option is left as it
-is, as a player leaves it who has set nothing, and Adaptive is to play by itself (3 and 33 more checks).
+is, as a player leaves it who has set nothing, and Adaptive is to play by itself (3 and 40 more checks).
 
-Read on 2026-12-20 on a Mac, on a build of FA Remastered (`c1fd39f3136b`): each of the eight runs `TEST done: 0
-failed`, 94 checks in all. They run without a window. The program can take its own picture of the moment the areas
+Read on 2026-12-21 on a Mac, on a build of FA Remastered (`c1fd39f3136b`): each of the eight runs `TEST done: 0
+failed`, 110 checks in all. They run without a window. The program can take its own picture of the moment the areas
 stand, without a window too: `--screenshot <file>` with `-- /ai rush /picture 1`. Seen that way on 2026-12-20 at 1920
 by 1080 and at 1512 by 949 (the player's window): the panel under the round buttons at the top centre, its four
 buttons clear of the panel of resources and of the score, and the rings and the markers of the three areas. What the

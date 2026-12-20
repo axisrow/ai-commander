@@ -15,6 +15,10 @@
 --  - The game's Sync table is a message of one beat: the game empties it after each one (ResetSyncTable). So what the
 --    interface is to see is kept in shown, and the mod's hook of /lua/SimSync.lua puts it into Sync right after every
 --    emptying, so that each beat carries it.
+--  - The lists of a brain are read by the game itself too: its victory condition looks every half a second for the
+--    Commander of each army. A filter that hid the locked units from the AI hid the Commander the player had just
+--    ordered, and the army was declared defeated at once (a window, 2026-12-21). The lists are not touched now: the AI
+--    sees a locked unit as the busy unit it is, and the orders it gives are refused by the wrappers.
 local G = getfenv(0)
 
 held = {}       -- a unit the player has ordered -> 0 while it has commands, else the tick it was first seen idle
@@ -146,31 +150,6 @@ local function WrapPicking()
     end
 end
 
-local listsWrapped = {}   -- the classes whose list-of-units method already hides the locked units
-
--- the AI's searches never show a locked unit. The method is replaced on the class the brain was given: the game's
--- class system copies a method into every class, so a replacement on a base class is not the one a brain finds (read
--- on 2026-12-20: the base's copy stayed beside the wrapper, and the brain went on finding its own).
-function HideLocked(brain)
-    local class = getmetatable(brain)
-    if not class or listsWrapped[class] then return end
-    local list = rawget(class, 'GetListOfUnits')
-    if not Callable(list) then return end
-    listsWrapped[class] = true
-    rawset(class, 'GetListOfUnits', function(self, a, b, c, d, e)
-        local answer = list(self, a, b, c, d, e)
-        if mine or not AnyLocked() or type(answer) ~= 'table' then return answer end
-        local kept, n = {}, 0
-        for _, u in answer do
-            if not held[u] and not areaOf[u] then
-                n = n + 1
-                kept[n] = u
-            end
-        end
-        return kept
-    end)
-end
-
 local function PutWraps()
     if wrapped then return end
     wrapped = true
@@ -254,7 +233,8 @@ end
 -- one pass over the areas of an army: the dead and the taken away are let go, those idle are kept at work, and each
 -- area is filled up to the wanted number with the nearest units that are nobody's: those standing idle first, then
 -- those the AI has already given work (the player's areas come first). The engine's list of a brain names every unit
--- of the army in the category, unfinished and dead ones too, and the locked ones are left out by HideLocked.
+-- of the army in the category, unfinished and dead ones too; the player's units and those of other areas are left out
+-- here.
 function Step(army, brain, own)
     local want = tonumber((ScenarioInfo.Options or {}).AICommanderGroup) or 6
     local lists = false
@@ -272,7 +252,9 @@ function Step(army, brain, own)
                 if not lists then
                     lists = {{}, {}}
                     for _, u in brain:GetListOfUnits(Fighters()) or {} do
-                        if Ready(u) then table.insert(lists[Idle(u) and 1 or 2], u) end
+                        if Ready(u) and not held[u] and not areaOf[u] then
+                            table.insert(lists[Idle(u) and 1 or 2], u)
+                        end
                     end
                 end
                 local best, bestFrom, bestAt, bestDistance = nil, nil, nil, nil
@@ -368,7 +350,6 @@ function OnBrainCreated(brain, name, given)
     if brains[brain] or getmetatable(brain) == class then return end
     info.AIPersonality = key
     setmetatable(brain, class)
-    HideLocked(brain)
     brain:OnCreateAI(given or '')
     ScenarioInfo.GameHasAIs = true
     brains[brain] = key
@@ -453,12 +434,21 @@ function AddArea(army, kind, position)
     Publish(army)
 end
 
--- the areas of a kind are taken back: their markers go and their units are nobody's again
+-- the areas of a kind are taken back: their markers go, and their units are let go where they stand, their orders
+-- cleared. A patrol of an area never ends of itself, and the AI takes back only units standing idle: units let go with
+-- their patrol went on walking round a taken-back area for good.
 function ClearAreas(army, kind)
     local own = areas[army]
     if not own or not own[kind] then return end
     for _, area in own[kind] do
-        for _, u in area.units do areaOf[u] = nil end
+        local standing = {}
+        for _, u in area.units do
+            areaOf[u] = nil
+            if not u:IsDead() then table.insert(standing, u) end
+        end
+        if standing[1] then
+            Mine(function() (orig.IssueClearCommands or G.IssueClearCommands)(standing) end)
+        end
         area.units = {}
         Unmark(area)
     end
