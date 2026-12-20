@@ -1,4 +1,6 @@
-# AI Commander Mode
+# AI Commander Mode 0.0.1
+
+**0.0.1 — a raw prototype.** It plays; its edges are rough (the limits are listed below).
 
 A Lua mod for Supreme Commander: Forged Alliance: **an AI plays your army, and you are its commander.** You point at
 areas to attack or to defend, the AI builds, expands and attacks the enemy as it does for an AI army, and any unit you
@@ -17,9 +19,11 @@ tried on [FA Remastered](https://github.com/invictus-1/FA-Remastered) on a Mac; 
    players* names another of the game's own AIs (Easy, Normal, Rush, Turtle, Tech, Random) or Off, which turns all of
    it off.
 2. **Two orders.** **Ctrl-G** (Cmd-G on a Mac) starts *attack an area*, **Ctrl+J** (Cmd+J) *defend an area*. In a mode
-   a left click on the ground marks an area: a red ring to attack, a blue one to defend. The mode stays on for the next
-   area; the key again or Esc ends it. The panel under the top bar has a button for each mode, *Clear attack* and
-   *Clear defend*, and the counts.
+   a left click on the ground marks an area, and the mode stays on for the next area; the key again or Esc ends it.
+   An area shows three things: the game's own marker of such a ping in its middle (the crosshair an attack leaves),
+   which stays as long as the area does; a red or a blue ring of the area's radius; and the word ATTACK or DEFEND.
+   *Clear attack* and *Clear defend* take the areas of a kind back, markers and all. The panel with a button for each
+   mode, the two *Clear* buttons and the counts sits under the game's buttons at the top centre.
 3. **The AI attacks the enemy as before and keeps your areas.** Each area is kept by up to N land combat units of your
    army: they go there and patrol it, and the fallen are replaced. The units standing idle are taken first, then those
    the AI had already given work: the player's areas come first. The lobby's options name the radius of an area and
@@ -90,8 +94,15 @@ In short:
 - The game's class system copies a method into every class: a method replaced on a base class is not the one an object
   finds.
 - `Sync` is a message of one beat: the game empties it after each one.
-- The engine has no circle to draw on the ground (a ring is twenty small squares of the interface), and its Lua has no
-  remainder operator.
+- A control's place in the interface is its place on the screen: a parent's edge is not added (the game's own
+  `LayoutHelpers` count a child's place out from its parent's). A panel's buttons set "from the panel's edge" came to
+  lie at the screen's corner, under the panel of resources.
+- Of the controls at a point the deepest one takes the click: the view of the world is deeper than a control made
+  without a depth, and it took every click meant for such buttons.
+- The engine has no circle to draw on the ground: a ring is the game's own ring of a ping, stretched to the ellipse the
+  area makes on the screen. The game's own pings end after six seconds; a ping's marker (the crosshair) lives as long
+  as the thread that pulses it is told to.
+- The engine's Lua has no remainder operator.
 
 ## The check
 
@@ -102,13 +113,15 @@ command line is at the top of each file), each with its control (`/ai off`):
 |---|---|---|
 | `ai_plays.lua` | 3 checks: the player's army is played by the chosen AI; in 130 s an order came to the Commander and a building was made that nobody gave by hand | 4 |
 | `player_order_wins.lua` | 7: the player's order reaches the Commander, nothing replaces it while it walks, it stands where it was sent, and the AI takes it back once it has stood idle | 7 |
-| `areas.lua` | 25: two attack areas and one defend area marked by keys and clicks, tanks sent to each and reaching them, a direct order to one of them kept, the attack areas taken back, the game saved and loaded with the AI, the defend area and its ring | 4 |
+| `areas.lua` | 33: two attack areas and one defend area marked by keys and clicks, each with its marker kept; the panel under the game's top buttons and centred on them; tanks sent to each area and reaching them; a direct order to one of them kept; the attack areas taken back by the panel's own button, clicked as a player clicks it; the game saved and loaded with the AI, the defend area, its marker and its ring | 4 |
 
 The two files that take the AI as `/ai <key>` are run a third way, `/ai default`: the lobby's option is left as it
-is, as a player leaves it who has set nothing, and Adaptive is to play by itself (3 and 25 more checks).
+is, as a player leaves it who has set nothing, and Adaptive is to play by itself (3 and 33 more checks).
 
 Read on 2026-12-20 on a Mac, on a build of FA Remastered (`c1fd39f3136b`): each of the eight runs `TEST done: 0
-failed`. Not seen without a window: the rings and the panel as they look.
+failed`, 94 checks in all. They run without a window: how the rings, the markers and the panel look was seen by the
+player in a window, not by a check. With `--screenshot <file>` and `-- /ai rush /picture 1` the areas check ends at the
+moment the areas stand, and the program saves that moment as its own picture.
 
 ## Known limits of this version
 

@@ -1,8 +1,9 @@
 -- AI Commander: the areas (rules 2 and 3) and a direct order in spite of them (rule 4). Without a window, on a
 -- program of FA Remastered that sees the mod's folder. The skirmish is launched from the lobby with the mod's options
 -- set and with cheats on (ten tanks are made for the player as the engine's own checks make units); the areas are
--- marked by the engine's own key and click events. At the end the game is saved and loaded from the main menu: the
--- AI, the defend area with its units and its ring are to be back.
+-- marked by the engine's own key and click events; the panel's own button is clicked as a player clicks it. At the
+-- end the game is saved and loaded from the main menu: the AI, the defend area with its units, its marker and its
+-- ring are to be back. With -- /picture 1 the check ends where the areas stand, for the program's --screenshot.
 --   moho64ui --init <init.lua> --own ui/data --mods-folder <this repository> --prefs <a copy> --stage frontend
 --            --size 1920x1080 --quiet --no-world --lua <this repository>/tests/areas.lua
 --            --game-lua <this repository>/tests/areas.lua --lua-again --frames 60000 --log out.log -- /ai rush
@@ -138,6 +139,7 @@ if rawget(_G, "SessionIsActive") and SessionIsActive() then
             check("after the load the defend area is back with its units",
                 defendAreas .. " area, " .. defendUnits .. " units", "1 area, 3 units")
             check("after the load the attack areas are still taken back", attackAreas, 0)
+            check("after the load the marker of the defend area is back", Shown().marks, 1)
             check("after the load the ring of the defend area is back on the ground",
                 import("/mods/ai-commander/lua/panel.lua").Rings(), defendAreas)
             return Finish()
@@ -223,6 +225,21 @@ if rawget(_G, "SessionIsActive") and SessionIsActive() then
         local radius
         for _, area in List() do radius = area.r end
         check("an area has the radius the lobby chose", radius, 20)
+        check("each area has its marker on the ground, the game's own crosshair kept as long as the area", Shown().marks, 3)
+
+        -- the panel: under the game's own buttons at the top centre and centred on them
+        local Panel = import("/mods/ai-commander/lua/panel.lua")
+        local cluster = import("/lua/ui/game/gamemain.lua").GetControlCluster()
+        local left, top, width, height = Panel.PanelBox()
+        check("the panel is made", left ~= false, true)
+        if left ~= false then
+            check("the panel is under the game's buttons at the top centre", top >= cluster.Top() + cluster.Height(), true)
+            check("the panel is centred on them",
+                math.abs((left + width / 2) - (cluster.Left() + cluster.Width() / 2)) <= 2, true)
+            LOG("TEST note: the panel at " .. left .. ", " .. top .. ", " .. width .. " by " .. height
+                .. "; the game's buttons at " .. cluster.Left() .. ", " .. cluster.Top() .. ", " .. cluster.Width() .. " by "
+                .. cluster.Height())
+        end
         local marked = ""
         for _, area in List() do marked = marked .. string.format(" %s(%.0f, %.0f)", area.kind, area.x - p0[1], area.z - p0[3]) end
         LOG("TEST note: the areas marked, from the Commander:" .. marked)
@@ -259,6 +276,14 @@ if rawget(_G, "SessionIsActive") and SessionIsActive() then
         check("tanks reach the second attack area", Inside(a2, 8) >= 2, true)
         check("tanks reach the defend area", Inside(d1, 8) >= 2, true)
 
+        -- /picture 1: the run ends here, and the program's --screenshot saves this moment (the areas, their rings and
+        -- markers, the panel) as the game's own picture
+        if Arg("/picture") then
+            LOG("TEST note: the picture is taken here, with " .. import("/mods/ai-commander/lua/panel.lua").Rings()
+                .. " rings on the ground")
+            return Finish()
+        end
+
         -- the player sends one of them away by hand: it goes, and no area takes it back
         local tank, best = nil, nil
         for _, u in Tanks() do
@@ -294,12 +319,28 @@ if rawget(_G, "SessionIsActive") and SessionIsActive() then
                 .. defendUnits .. " in " .. defendAreas .. " defend areas; orders of the simulation kept off the player's units: "
                 .. tostring(Shown().refused))
 
-            -- the attack areas are taken back; the defend area stands
-            SimCallback({Func = "AICommanderClear", Args = {kind = "attack"}})
+            -- the attack areas are taken back by the panel's own button, clicked as a player clicks it; the defend
+            -- area stands
+            local x, y = Panel.ButtonAt('Clear attack')
+            check("the panel has the button Clear attack", x ~= false, true)
+            if x ~= false then
+                -- the engine looks for a control where its place on the screen says, and takes the deepest one there:
+                -- the button is to be what lies at its own middle (in the first play in a window the clicks went
+                -- through the buttons to the view of the world)
+                check("the button lies where the engine looks for it: its middle is its own",
+                    moho64ui_ControlAt(x, y) == Panel.ButtonOf('Clear attack'), true)
+                moho64ui_MouseMove(x, y)
+                WaitFrames(3)
+                moho64ui_MouseButton("Left", true, x, y)
+                WaitFrames(2)
+                moho64ui_MouseButton("Left", false, x, y)
+                WaitFrames(3)
+            end
             WaitSeconds(3)
             attackAreas, attackUnits = Count("attack")
             defendAreas, defendUnits = Count("defend")
             check("the attack areas are taken back", attackAreas, 0)
+            check("the markers of the attack areas are gone with them", Shown().marks, 1)
             check("the defend area stands", defendAreas .. " area, " .. defendUnits .. " units", "1 area, 3 units")
 
             -- the game is saved with the AI and the defend area in it, and loaded from the main menu

@@ -1,22 +1,27 @@
 -- AI Commander Mode, the interface's part (github.com/axisrow/ai-commander, ai-commander/lua/panel.lua): the rings
 -- of the areas on the ground and the panel with the buttons and the counts. Shown only while an AI plays for this
--- player. A thread moves the rings with the world every frame: the engine of FA Remastered has no circle to draw on
--- the ground itself, so a ring is twenty small squares.
+-- player. A thread moves the rings with the world every frame. The marker in the middle of an area (the game's own
+-- crosshair) is made by the simulation and stays as long as the area does (lua/state.lua).
+--
+-- Read in a window on 2026-12-20, after the checks without one had passed:
+--  - the buttons took no clicks: the view of the world is deeper than a control made without a depth, and it won
+--    every click; the panel is given a depth above the game's own top clusters (theirs is 10);
+--  - the frame of the screen gave the panel other numbers than the screen: the panel came to lie under the panel of
+--    resources; it is placed by the game's own cluster of buttons at the top centre instead.
 local UIUtil = import('/lua/ui/uiutil.lua')
 local Group = import('/lua/maui/group.lua').Group
 local Text = import('/lua/maui/text.lua').Text
 local Bitmap = import('/lua/maui/bitmap.lua').Bitmap
 local gamemain = import('/lua/ui/game/gamemain.lua')
-local view = import('/lua/ui/game/worldview.lua').viewLeft
 local Areas = import('/mods/ai-commander/lua/areas.lua')
 
-local colours = {attack = 'FF4030', defend = '30A0FF'}
+local textures = {attack = '/game/marker/ring_red02-blur.dds', defend = '/game/marker/ring_blue02-blur.dds'}
 local words = {attack = 'ATTACK', defend = 'DEFEND'}
-local dots = 20
 
 local panel, counts = false, false
-local rings = {}          -- an area's id -> {area = the area as last shown, dots = {controls}, label}
+local rings = {}          -- an area's id -> {area = the area as last shown, ring, label}
 local watching, alive = false, false
+local view = false        -- the view of the world, taken when the interface is made
 
 local function Shown()
     local sync = rawget(_G, 'Sync')
@@ -24,21 +29,18 @@ local function Shown()
 end
 
 local function RingDestroy(ring)
-    for _, dot in ring.dots do dot:Destroy() end
+    ring.ring:Destroy()
     ring.label:Destroy()
 end
 
+-- a ring is the game's own ring of a ping, drawn with the texture of its kind, and the word of the kind in the middle
 local function RingCreate(area)
     local frame = GetFrame(0)
-    local ring = {area = area, dots = {}}
-    for i = 1, dots do
-        local dot = Bitmap(frame)
-        dot:SetSolidColor(colours[area.kind])
-        dot.Width:Set(3)
-        dot.Height:Set(3)
-        dot:DisableHitTest()
-        ring.dots[i] = dot
-    end
+    local ring = {area = area}
+    ring.ring = Bitmap(frame)
+    ring.ring:SetTexture(UIUtil.UIFile(textures[area.kind]))
+    ring.ring:SetAlpha(0.7)
+    ring.ring:DisableHitTest()
     ring.label = Text(frame)
     ring.label:SetText(words[area.kind])
     ring.label:SetFont(UIUtil.bodyFont, 12)
@@ -46,52 +48,64 @@ local function RingCreate(area)
     return ring
 end
 
--- a ring where its area is on the screen now; never smaller than six pixels, so that it is seen from far up
+-- the ring where its area is on the screen now. A circle on the ground is an ellipse on the screen: as wide as the
+-- area is from west to east and as tall as from north to south, both read from the world, so that it lies on the
+-- ground at any tilt of the camera; never smaller than 12 by 8 pixels, so that it is seen from far up
 local function RingPlace(ring)
     local area = ring.area
     local centre = view:Project({area.x, area.y, area.z})
-    local edge = view:Project({area.x + area.r, area.y, area.z})
-    local dx, dy = edge.x - centre.x, edge.y - centre.y
-    local radius = math.sqrt(dx * dx + dy * dy)
-    if radius < 6 then radius = 6 end
-    for i, dot in ring.dots do
-        local a = (i - 1) * 2 * math.pi / dots
-        dot.Left:Set(centre.x + radius * math.cos(a) - 1)
-        dot.Top:Set(centre.y + radius * math.sin(a) - 1)
-    end
+    local east = view:Project({area.x + area.r, area.y, area.z})
+    local south = view:Project({area.x, area.y, area.z + area.r})
+    local rx = math.abs(east.x - centre.x)
+    local rz = math.abs(south.y - centre.y)
+    if rx < 6 then rx = 6 end
+    if rz < 4 then rz = 4 end
+    ring.ring.Left:Set(centre.x - rx)
+    ring.ring.Top:Set(centre.y - rz)
+    ring.ring.Width:Set(2 * rx)
+    ring.ring.Height:Set(2 * rz)
     ring.label.Left:Set(centre.x - ring.label.Width() / 2)
     ring.label.Top:Set(centre.y + 5)
 end
 
+local buttons = {}         -- the panel's buttons, by their labels
+
+-- a button of the panel, x from the panel's left edge. A control's place in this interface is its place on the
+-- screen: a parent's edge is not added, so the button's place is worked out from the panel's (as the game's own
+-- LayoutHelpers do). The first play in a window had the buttons at the screen's corner, under the panel of resources.
 local function Button(parent, label, x, onClick)
     local b = UIUtil.CreateButtonStd(parent, '/BUTTON/medium/', label, 11, 0, 0)
-    b.Left:Set(x)
-    b.Top:Set(0)
+    b.Left:Set(function() return parent.Left() + x end)
+    b.Top:Set(function() return parent.Top() end)
     b.OnClick = onClick
+    buttons[label] = b
     return x + b.Width() + 4, b.Height()
 end
 
 local function Create()
-    local frame = GetFrame(0)
-    panel = Group(frame)
+    local parent = gamemain.GetGameParent()
+    local cluster = gamemain.GetControlCluster()
+    panel = Group(parent)
+    panel.Depth:Set(20)
     local width, height = 0, 0
     width, height = Button(panel, 'Attack area', width, function() Areas.Toggle('attack') end)
     width, height = Button(panel, 'Defend area', width, function() Areas.Toggle('defend') end)
     width, height = Button(panel, 'Clear attack', width, function() SimCallback({Func = 'AICommanderClear', Args = {kind = 'attack'}}) end)
     width, height = Button(panel, 'Clear defend', width, function() SimCallback({Func = 'AICommanderClear', Args = {kind = 'defend'}}) end)
-    panel.Left:Set(function() return frame.Left() + (frame.Width() - width) / 2 end)
-    panel.Top:Set(function() return frame.Top() + 64 end)
     panel.Width:Set(width)
     panel.Height:Set(height + 18)
+    panel.Left:Set(function() return cluster:Left() + (cluster:Width() - panel:Width()) / 2 end)
+    panel.Top:Set(function() return cluster:Top() + cluster:Height() + 6 end)
     counts = Text(panel)
     counts:SetFont(UIUtil.bodyFont, 12)
-    counts.Left:Set(0)
-    counts.Top:Set(height + 2)
+    counts.Left:Set(function() return panel.Left() end)
+    counts.Top:Set(function() return panel.Top() + height + 2 end)
 end
 
 local function Destroy()
     for _, ring in rings do RingDestroy(ring) end
     rings = {}
+    buttons = {}
     if panel then
         panel:Destroy()
         panel, counts = false, false
@@ -133,10 +147,29 @@ function Rings()
     return n
 end
 
+-- where the panel is on the screen now: its left, top, width and height
+function PanelBox()
+    if not panel then return false end
+    return panel.Left(), panel.Top(), panel.Width(), panel.Height()
+end
+
+-- the button itself, by its label: for a check
+function ButtonOf(label)
+    return buttons[label] or false
+end
+
+-- the middle of one of the panel's buttons on the screen (by its label): for a check that clicks it as a player does
+function ButtonAt(label)
+    local b = buttons[label]
+    if not b then return false end
+    return b.Left() + b.Width() / 2, b.Top() + b.Height() / 2
+end
+
 -- called with the game's interface; it all goes when the interface goes
 function Watch()
     if watching then return end
     watching, alive = true, true
+    view = import('/lua/ui/game/worldview.lua').viewLeft
     gamemain.AddOnUIDestroyedFunction(function()
         alive = false
         watching = false

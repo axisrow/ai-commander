@@ -24,7 +24,7 @@ areas = {}      -- an army index -> {attack = {areas}, defend = {areas}}; an are
 areaOf = {}     -- a unit -> the area it is kept in
 mine = false    -- true while the mod itself orders units
 refused = 0     -- the orders of the simulation that were kept off a locked unit
-shown = false   -- what the interface is shown through Sync: {players, locks, refused, areas}
+shown = false   -- what the interface is shown through Sync: {players, locks, refused, areas, marks}
 local wrapped, watching, nextId = false, false, 1
 
 local orderNames = {'IssueMove', 'IssueAggressiveMove', 'IssueFormMove', 'IssueFormAggressiveMove', 'IssueAttack',
@@ -176,7 +176,7 @@ local function PutWraps()
     wrapped = true
     WrapOrders()
     WrapPicking()
-    shown = {players = {}, locks = 0, refused = 0, areas = {}}
+    shown = {players = {}, locks = 0, refused = 0, areas = {}, marks = 0}
 end
 
 -- what the interface shows: the areas of an army and the units kept in them
@@ -395,6 +395,46 @@ function PlayerOrdered(ids)
     end
 end
 
+-- the marker of an area on the ground: the game's own marker of such a ping (the crosshair an attack ping leaves),
+-- made as the game makes a ping's and kept pulsing as long as the area stands. The game's own pings end after six
+-- seconds; this one ends when the area is taken back.
+function Mark(area)
+    local ok, mark = pcall(function()
+        local ping = import('/lua/sim/entity.lua').Entity({Owner = area.army - 1, Location = {area.x, area.y + 2, area.z}})
+        Warp(ping, Vector(area.x, area.y + 2, area.z))
+        ping:SetVizToFocusPlayer('Always')
+        ping:SetVizToEnemies('Never')
+        ping:SetVizToAllies('Always')
+        ping:SetVizToNeutrals('Never')
+        ping:SetMesh('/meshes/game/ping_' .. (area.kind == 'attack' and 'attack_marker' or 'alert_marker'))
+        return ping
+    end)
+    if not ok then
+        WARN('AI Commander: the marker of an area could not be made: ' .. tostring(mark))
+        return false
+    end
+    mark.kept = true
+    ForkThread(function()
+        local time = 0
+        while mark.kept do
+            mark:SetScale(MATH_Lerp(math.sin(time), -0.5, 0.5, 0.3, 0.5))
+            time = time + 0.3
+            WaitSeconds(0.1)
+        end
+    end)
+    shown.marks = shown.marks + 1
+    return mark
+end
+
+function Unmark(area)
+    local mark = area.mark
+    area.mark = false
+    if not mark then return end
+    mark.kept = false
+    mark:Destroy()
+    shown.marks = shown.marks - 1
+end
+
 -- the player points at an area
 function AddArea(army, kind, position)
     if not shown then return end
@@ -405,19 +445,22 @@ function AddArea(army, kind, position)
     end
     if not own[kind] then return end
     local radius = tonumber((ScenarioInfo.Options or {}).AICommanderRadius) or 20
-    table.insert(own[kind], {id = nextId, kind = kind, x = position[1], y = GetTerrainHeight(position[1], position[3]),
-        z = position[3], radius = radius, units = {}})
+    local area = {id = nextId, kind = kind, army = army, x = position[1], y = GetTerrainHeight(position[1], position[3]),
+        z = position[3], radius = radius, units = {}, mark = false}
+    table.insert(own[kind], area)
     nextId = nextId + 1
+    area.mark = Mark(area)
     Publish(army)
 end
 
--- the areas of a kind are taken back: their units are nobody's again
+-- the areas of a kind are taken back: their markers go and their units are nobody's again
 function ClearAreas(army, kind)
     local own = areas[army]
     if not own or not own[kind] then return end
     for _, area in own[kind] do
         for _, u in area.units do areaOf[u] = nil end
         area.units = {}
+        Unmark(area)
     end
     own[kind] = {}
     Publish(army)
