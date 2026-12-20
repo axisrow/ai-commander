@@ -1,6 +1,6 @@
-# AI Commander Mode 0.0.1
+# AI Commander Mode 0.1
 
-**0.0.1 — a raw prototype.** It plays; its edges are rough (the limits are listed below).
+**0.1 — a raw prototype.** It plays; its edges are rough (the limits are listed below).
 
 A Lua mod for Supreme Commander: Forged Alliance: **an AI plays your army, and you are its commander.** You point at
 areas to attack or to defend, the AI builds, expands and attacks the enemy as it does for an AI army, and any unit you
