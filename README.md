@@ -97,6 +97,9 @@ In short:
 - A control's place in the interface is its place on the screen: a parent's edge is not added (the game's own
   `LayoutHelpers` count a child's place out from its parent's). A panel's buttons set "from the panel's edge" came to
   lie at the screen's corner, under the panel of resources.
+- The game's "control cluster" (`GetControlCluster()`) is the row of controls at the **bottom** of the screen, not the
+  round buttons at the top centre: a panel hung under it lay off the screen. The panel is counted from the game's
+  screen group (`GetGameParent()`, which fills the screen), and the check asserts that it is whole on the screen.
 - Of the controls at a point the deepest one takes the click: the view of the world is deeper than a control made
   without a depth, and it took every click meant for such buttons.
 - The engine has no circle to draw on the ground: a ring is the game's own ring of a ping, stretched to the ellipse the
@@ -119,9 +122,11 @@ The two files that take the AI as `/ai <key>` are run a third way, `/ai default`
 is, as a player leaves it who has set nothing, and Adaptive is to play by itself (3 and 33 more checks).
 
 Read on 2026-12-20 on a Mac, on a build of FA Remastered (`c1fd39f3136b`): each of the eight runs `TEST done: 0
-failed`, 94 checks in all. They run without a window: how the rings, the markers and the panel look was seen by the
-player in a window, not by a check. With `--screenshot <file>` and `-- /ai rush /picture 1` the areas check ends at the
-moment the areas stand, and the program saves that moment as its own picture.
+failed`, 94 checks in all. They run without a window. The program can take its own picture of the moment the areas
+stand, without a window too: `--screenshot <file>` with `-- /ai rush /picture 1`. Seen that way on 2026-12-20 at 1920
+by 1080 and at 1512 by 949 (the player's window): the panel under the round buttons at the top centre, its four
+buttons clear of the panel of resources and of the score, and the rings and the markers of the three areas. What the
+engine does not draw without a window is the world itself.
 
 ## Known limits of this version
 

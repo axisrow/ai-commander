@@ -5,9 +5,11 @@
 --
 -- Read in a window on 2026-12-20, after the checks without one had passed:
 --  - the buttons took no clicks: the view of the world is deeper than a control made without a depth, and it won
---    every click; the panel is given a depth above the game's own top clusters (theirs is 10);
---  - the frame of the screen gave the panel other numbers than the screen: the panel came to lie under the panel of
---    resources; it is placed by the game's own cluster of buttons at the top centre instead.
+--    every click; the panel is given a depth above the game's own clusters (theirs is 10);
+--  - the first panel's buttons lay under the panel of resources (they were set from the panel's edge, and a control's
+--    place is its place on the screen), and the next one lay off the screen below its bottom edge (it was hung under
+--    the game's "control cluster", which is the row of controls at the bottom of the screen). The panel is counted
+--    from the game's screen group now: centred from left to right, 72 under the top edge.
 local UIUtil = import('/lua/ui/uiutil.lua')
 local Group = import('/lua/maui/group.lua').Group
 local Text = import('/lua/maui/text.lua').Text
@@ -84,7 +86,6 @@ end
 
 local function Create()
     local parent = gamemain.GetGameParent()
-    local cluster = gamemain.GetControlCluster()
     panel = Group(parent)
     panel.Depth:Set(20)
     local width, height = 0, 0
@@ -94,8 +95,12 @@ local function Create()
     width, height = Button(panel, 'Clear defend', width, function() SimCallback({Func = 'AICommanderClear', Args = {kind = 'defend'}}) end)
     panel.Width:Set(width)
     panel.Height:Set(height + 18)
-    panel.Left:Set(function() return cluster:Left() + (cluster:Width() - panel:Width()) / 2 end)
-    panel.Top:Set(function() return cluster:Top() + cluster:Height() + 6 end)
+    -- under the bar at the top of the screen (the game's avatars and its buttons stand in the middle of it), centred
+    -- from left to right. The place is counted from the game's screen group, which fills the screen. (A try hung the
+    -- panel under the game's "control cluster": in the layouts of this game that cluster is the row of controls at
+    -- the bottom of the screen, and the panel went off the screen below it.)
+    panel.Left:Set(function() return parent.Left() + (parent.Width() - panel:Width()) / 2 end)
+    panel.Top:Set(function() return parent.Top() + 72 end)
     counts = Text(panel)
     counts:SetFont(UIUtil.bodyFont, 12)
     counts.Left:Set(function() return panel.Left() end)

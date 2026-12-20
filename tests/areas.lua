@@ -227,18 +227,21 @@ if rawget(_G, "SessionIsActive") and SessionIsActive() then
         check("an area has the radius the lobby chose", radius, 20)
         check("each area has its marker on the ground, the game's own crosshair kept as long as the area", Shown().marks, 3)
 
-        -- the panel: under the game's own buttons at the top centre and centred on them
+        -- the panel: on the screen (a panel off it was passed by this check once), centred from left to right, under
+        -- the bar at the top
         local Panel = import("/mods/ai-commander/lua/panel.lua")
-        local cluster = import("/lua/ui/game/gamemain.lua").GetControlCluster()
+        local screen = import("/lua/ui/game/gamemain.lua").GetGameParent()
         local left, top, width, height = Panel.PanelBox()
         check("the panel is made", left ~= false, true)
         if left ~= false then
-            check("the panel is under the game's buttons at the top centre", top >= cluster.Top() + cluster.Height(), true)
-            check("the panel is centred on them",
-                math.abs((left + width / 2) - (cluster.Left() + cluster.Width() / 2)) <= 2, true)
-            LOG("TEST note: the panel at " .. left .. ", " .. top .. ", " .. width .. " by " .. height
-                .. "; the game's buttons at " .. cluster.Left() .. ", " .. cluster.Top() .. ", " .. cluster.Width() .. " by "
-                .. cluster.Height())
+            local onScreen = left >= screen.Left() and top >= screen.Top() and left + width <= screen.Left() + screen.Width()
+                and top + height <= screen.Top() + screen.Height()
+            check("the panel is on the screen, whole", onScreen, true)
+            check("the panel is centred from left to right",
+                math.abs((left + width / 2) - (screen.Left() + screen.Width() / 2)) <= 2, true)
+            check("the panel is under the bar at the top", top >= 64, true)
+            LOG("TEST note: the panel at " .. left .. ", " .. top .. ", " .. width .. " by " .. height .. "; the screen "
+                .. screen.Width() .. " by " .. screen.Height())
         end
         local marked = ""
         for _, area in List() do marked = marked .. string.format(" %s(%.0f, %.0f)", area.kind, area.x - p0[1], area.z - p0[3]) end
