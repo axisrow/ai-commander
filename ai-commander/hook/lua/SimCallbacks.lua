@@ -1,10 +1,24 @@
--- AI Commander Mode (github.com/axisrow/ai-commander), the simulation's part: one order of the interface moves the
--- Commander of the army that asked to the point. The interface's order mode is lua/order.lua of the mod.
-Callbacks.AICommanderOrder = function(data, units)
+-- AI Commander Mode (github.com/axisrow/ai-commander): what the interface sends reaches the simulation here. A
+-- callback that is not called is not read: with the mod switched off in the mods manager none of this runs.
+local State = import('/mods/ai-commander/lua/state.lua')
+
+-- the units the player has just ordered
+Callbacks.AICommanderOrdered = function(data)
+    State.PlayerOrdered(data.units)
+end
+
+-- an area to attack or to defend, pointed at on the ground
+Callbacks.AICommanderArea = function(data)
     local army = GetCurrentCommandSourceArmy()
-    local brain = army and ArmyBrains[army]
-    if not brain or not data or not data.Position then return end
-    local commanders = brain:GetListOfUnits(categories.COMMAND, false, true)
-    if table.getn(commanders) == 0 then return end
-    IssueMove(commanders, Vector(data.Position[1], data.Position[2], data.Position[3]))
+    if army and data and data.kind and data.position then
+        State.AddArea(army, data.kind, data.position)
+    end
+end
+
+-- all areas of a kind taken back
+Callbacks.AICommanderClear = function(data)
+    local army = GetCurrentCommandSourceArmy()
+    if army and data and data.kind then
+        State.ClearAreas(army, data.kind)
+    end
 end

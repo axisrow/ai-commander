@@ -1,36 +1,33 @@
 # AI Commander Mode
 
-A Lua mod for Supreme Commander: Forged Alliance: the player points at the ground, the Commander goes there. The
-behaviour reference is the author's own **General of Dune** (Dune II - The Maker): the AI plays the side and the human
-gives target-level orders with a key and a click. This is the first slice of it: one order, the Commander alone.
+A Lua mod for Supreme Commander: Forged Alliance: **an AI plays your army, and you are its commander.** You point at
+areas to attack or to defend, the AI builds, expands and attacks the enemy as it does for an AI army, and any unit you
+order directly carries out your order, not the AI's.
 
-The mod is a plain FA mod — `mod_info.lua`, hooks and Lua — and uses nothing of any engine's. It was written and tried
-on [FA Remastered](https://github.com/invictus-1/FA-Remastered) on a Mac; in FAF itself it has not been tried.
+The behaviour reference is the author's own **General of Dune** (Dune II - The Maker): the AI plays the side and the
+human gives target-level orders with a key and a click.
+
+The mod is a plain FA mod — `mod_info.lua`, hooks and Lua — and changes no line of any engine's. It was written and
+tried on [FA Remastered](https://github.com/invictus-1/FA-Remastered) on a Mac; in FAF itself it has not been tried.
 
 ## What it does
 
-- **Ctrl-G** turns the order mode on. A line at the top of the screen says so.
-- **One left click on the ground** orders the Commander of the player's army to that point. Nothing is selected for it:
-  the order is given by the mod, not by the player's selection. The game's own attack ping marks the point.
-- The mode stays on for the next order. **Ctrl-G or Esc** ends it, as does anything else that ends a command mode (a
-  change of the selection).
-- It does not: hold a zone (a drag), take other units along, attack a target picked by the click, or play the side by
-  itself.
+1. **An AI plays for you.** The lobby's option *AI Commander: the AI playing for the players* chooses one of the
+   game's own AIs (Easy, Normal, Adaptive, Rush, Turtle, Tech, Random) or Off, the default. The AI is started on every
+   human army of the game.
+2. **Two orders.** **Ctrl-G** (Cmd-G on a Mac) starts *attack an area*, **Ctrl+J** (Cmd+J) *defend an area*. In a mode
+   a left click on the ground marks an area: a red ring to attack, a blue one to defend. The mode stays on for the next
+   area; the key again or Esc ends it. The panel under the top bar has a button for each mode, *Clear attack* and
+   *Clear defend*, and the counts.
+3. **The AI attacks the enemy as before and keeps your areas.** Each area is kept by up to N land combat units of your
+   army: they go there and patrol it, and the fallen are replaced. The units standing idle are taken first, then those
+   the AI had already given work: the player's areas come first. The lobby's options name the radius of an area and
+   the units in it.
+4. **Your orders come first.** A unit you order directly, whichever way you give the order (a right click, a command
+   mode, a build queue), is yours until it has stood idle for two seconds. Meanwhile the AI's orders to it are refused,
+   its searches do not show it, and it leaves any area it was kept in.
 
-## How it is made
-
-| File | Part |
-|---|---|
-| `ai-commander/mod_info.lua` | a mod of the simulation and the interface (`ui_only = false`), switched on in the mods manager |
-| `ai-commander/hook/lua/keymap/keyactions.lua` | the key action `ai_commander_order` |
-| `ai-commander/hook/lua/keymap/keymapper.lua` | Ctrl-G in every key map where that key is free |
-| `ai-commander/lua/order.lua` | the interface: the order mode (the game's `ping` command mode), the line on the screen, the order sent by `SimCallback` |
-| `ai-commander/hook/lua/SimCallbacks.lua` | the simulation: `AICommanderOrder` moves the Commander of the army that asked by `IssueMove` |
-
-Switched off in the mods manager, no file of it is read and the game is the game without it.
-
-The name of the mod's folder, `ai-commander`, is written in its code: wherever the mod is put, the folder keeps that
-name.
+Options → Keys binds the two actions to other keys (`ai_commander_attack`, `ai_commander_defend`).
 
 ## How to load it
 
@@ -43,46 +40,79 @@ the mod in `ai-commander/`.
 
 On a Mac the launcher passes its arguments on to the program, so the game is started as
 `<launcher> --mods-folder <this repository>`. Then the mod is switched on in the lobby (Mod manager, among the game
-options). Started from Steam or Finder without that argument, the program mounts only the mods it names itself, and
-this one is not listed.
+options) and its option is set there. Started from Steam or Finder without that argument, the program mounts only the
+mods it names itself, and this one is not listed.
 
 **FAF:** copy `ai-commander/` into the game's mods folder and switch the mod on in the lobby. Not tried.
 
-## The key
+## How it is made
 
-G alone is the game's **Spread Attack** in its three key maps (default, hotbuild, alternative) and is left to it.
-Ctrl-G is free in all three and is the mod's key. Options → Keys binds the action `ai_commander_order` to any other.
-On a Mac **Cmd-G is the same key**: FA Remastered takes the Command key as the game's Ctrl, and the physical Ctrl stays
-Ctrl too.
+| File | Part |
+|---|---|
+| `ai-commander/mod_info.lua` | the mod's name and description |
+| `ai-commander/hook/lua/ui/lobby/lobbyOptions.lua` | the lobby's three options of the mod |
+| `ai-commander/hook/lua/simInit.lua` | starts the chosen AI on a human army's brain |
+| `ai-commander/lua/state.lua` | the simulation: the locks, the areas and their units, the wrappers around the AI's orders |
+| `ai-commander/hook/lua/SimCallbacks.lua` | what the interface sends: the player's orders, the areas and their clearing |
+| `ai-commander/hook/lua/SimSync.lua` | what the interface is shown, carried by every beat |
+| `ai-commander/hook/lua/ui/game/commandmode.lua` | the engine's report of every order the player issues |
+| `ai-commander/lua/areas.lua` | the interface: the two order modes |
+| `ai-commander/lua/panel.lua`, `ai-commander/hook/lua/ui/game/gamemain.lua` | the interface: the rings on the ground and the panel with its buttons and counts |
+| `ai-commander/hook/lua/keymap/keyactions.lua`, `keymapper.lua` | the two keys, each where it is free |
 
-## Saves and replays
+In short:
 
-The mod is a mod of the simulation, so a game played with it names it in its save and its replay. A save made with the
-mod on loads with the mod switched off in the manager: the Commander is where it was saved, and the loaded game has the
-mod on, as the saved session had it.
+- **The AI on a human army.** When a brain is created, the game gives an AI army's brain the class of its AI and the
+  engine starts it. The mod's hook does the same for a human army's brain once the game's own code has run, and sets
+  the flag by which the game loads an AI's builders and base templates (the game sets it only when it has seen an AI
+  brain itself).
+- **The player's orders.** The engine reports every order the player issues to the interface, whichever way it was
+  given. The mod's hook tells the simulation the units, and the simulation holds them.
+- **The locks.** The mod replaces the engine's order functions of the simulation, the orders a platoon and a brain
+  give, and the list by which an AI finds its units. An order of the simulation to a held unit is refused; a
+  platoon's order goes to its free units alone; the list does not show held units.
+- **The areas.** A thread of the simulation sees to them twice a second.
+
+## What was read on the way (a build of FA Remastered, 2026-12-20)
+
+- The game loads an AI's builders and base templates only when it has seen an AI brain at the end of its own
+  `OnCreateArmyBrain`; a brain switched after that sets the flag itself.
+- `type()` answers `cfunction` for the engine's functions.
+- `GetCurrentCommandSource()` keeps the last source that sent commands; it does not say who is calling.
+- The engine's order functions append to what a unit has. A place is a table of three; a patrol is one call per point
+  of its way.
+- A brain's `GetListOfUnits` names every unit of the army in the category, unfinished and dead ones too, whatever is
+  asked of it.
+- The game's class system copies a method into every class: a method replaced on a base class is not the one an object
+  finds.
+- `Sync` is a message of one beat: the game empties it after each one.
+- The engine has no circle to draw on the ground (a ring is twenty small squares of the interface), and its Lua has no
+  remainder operator.
 
 ## The check
 
-`tests/ai_commander.lua` runs on a program of FA Remastered that sees the mod's folder, without a window. The key and
-the click are the engine's own input events; the skirmish is launched from the lobby as a player launches one. From the
-source tree of a build of FA Remastered (`ui/build_ui.py`):
+Three files in `tests/`, each run without a window on a program of FA Remastered that sees the mod's folder (the
+command line is at the top of each file), each with its control (`/ai off`):
 
-    moho64ui --init <init.lua> --own ui/data --mods-folder <this repository> --prefs <a copy> --stage frontend
-             --size 1920x1080 --quiet --no-world --lua <this repository>/tests/ai_commander.lua
-             --game-lua <this repository>/tests/ai_commander.lua --lua-again --frames 60000 --log out.log -- /mode on
+| File | With the AI (Rush) | Control |
+|---|---|---|
+| `ai_plays.lua` | 3 checks: the player's army is played by the chosen AI; in 130 s an order came to the Commander and a building was made that nobody gave by hand | 4 |
+| `player_order_wins.lua` | 7: the player's order reaches the Commander, nothing replaces it while it walks, it stands where it was sent, and the AI takes it back once it has stood idle | 7 |
+| `areas.lua` | 25: two attack areas and one defend area marked by keys and clicks, tanks sent to each and reaching them, a direct order to one of them kept, the attack areas taken back, the game saved and loaded with the AI, the defend area and its ring | 4 |
 
-(run it again with `/mode off`).
+Read on 2026-12-20 on a Mac, on a build of FA Remastered (`c1fd39f3136b`): each `TEST done: 0 failed`. Not seen without
+a window: the rings and the panel as they look.
 
-- **on** (30 checks): the mod found, switched on, launched; its hooks read in the game (`keymapper.lua`,
-  `keyactions.lua`, `SimCallbacks.lua`); the key turns the mode on and the line has its words; the click queues one
-  move order to the clicked point within a second with nothing selected; the Commander stands within 3 units of it; the
-  key ends the mode and a click after that orders nothing; the game saved with the mod on, the mod switched off, that
-  save loaded: the Commander where it was saved.
-- **off** (12 checks): with the folder on disk and the mod off, no hook is read, the key and the click do nothing.
-- With `-- /picture 1` and `--screenshot <file>` the program ends with the mode on and the picture shows the line.
+## Known limits of this version
 
-Read on 2026-12-20 on a Mac, on a build of FA Remastered: each `TEST done: 0 failed`. The same day the order was played
-in the game's window: Ctrl-G, one click, the Commander walked.
+- Only the game's own AIs play for the players. M28 does not, and FA Remastered's own AI does not: the engine loads its
+  scripts only when an army of the game already plays it.
+- With the option on, the AI plays for every human army of the game.
+- A unit the AI had taken into one of its groups before you ordered it keeps its place in that group: the group's
+  orders go to its other units, but the AI still counts it there.
+- Areas are kept by land combat units only; navy and aircraft later.
+- The radius of an area is the lobby's; a drag for one's own radius later.
+- The game's ping flashes at each mark and is seen by allies, as any ping.
 
 ## License
 
