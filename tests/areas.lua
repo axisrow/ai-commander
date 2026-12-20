@@ -343,6 +343,32 @@ if rawget(_G, "SessionIsActive") and SessionIsActive() then
             carries = table.getn(tank:GetCommandQueue() or {}) > 0 and string.lower(tostring(h.type)) == "move"
                 and near(h.position, target, 2)
             check("eight seconds on the tank still carries the player's order", carries, true)
+
+            -- the player attack-moves the same tank by the game's Attack order and a click on the ground (an order of the
+            -- engine itself): it is to reach a tank that already carries the player's order
+            local march, q2 = Ground(p0, 0, -25)
+            SelectUnits({tank})
+            WaitFrames(3)
+            moho64ui_Key("a", "")
+            WaitFrames(10)
+            check("the game's Attack order turns its command mode on", CommandMode.InCommandMode(), true)
+            moho64ui_MouseButton("Left", true, q2.x, q2.y)
+            WaitFrames(2)
+            moho64ui_MouseButton("Left", false, q2.x, q2.y)
+            WaitSeconds(3)
+            h = (tank:GetCommandQueue() or {})[1]
+            check("the player's attack-move reaches a tank that already carries the player's order",
+                table.getn(tank:GetCommandQueue() or {}) > 0 and string.lower(tostring(h.type)) == "attack"
+                and near(h.position, march, 2), true)
+
+            -- the game carries some orders of the player's out by its own callbacks, which order the units through the
+            -- simulation's order functions (here: the commands of the selection are cleared); they are the player's too,
+            -- lock or no lock. The lock stands for two seconds after, so no area and no AI takes the tank at once
+            local before = table.getn(tank:GetCommandQueue() or {})
+            SimCallback({Func = "ClearCommands"}, true)
+            WaitSeconds(1)
+            check("an order of the player's that the game carries out by a callback passes the lock",
+                before > 0 and table.getn(tank:GetCommandQueue() or {}), 0)
             attackAreas, attackUnits = Count("attack")
             defendAreas, defendUnits = Count("defend")
             LOG("TEST note: after the player's order: " .. attackUnits .. " tanks in " .. attackAreas .. " attack areas, "

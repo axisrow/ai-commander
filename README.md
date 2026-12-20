@@ -31,8 +31,10 @@ tried on [FA Remastered](https://github.com/invictus-1/FA-Remastered) on a Mac; 
    the AI had already given work: the player's areas come first. The lobby's options name the radius of an area and
    the units in it.
 4. **Your orders come first.** A unit you order directly, whichever way you give the order (a right click, a command
-   mode, a build queue), is yours until it has stood idle for two seconds. Meanwhile the AI's orders to it are refused,
-   and it leaves any area it was kept in.
+   mode, a build queue), is yours until it has stood idle for two seconds. Meanwhile the AI's orders to it are refused
+   (an order to units of which some are yours goes to the others), and it leaves any area it was kept in. The orders of
+   yours that the game carries out by its own callbacks (a rebuild of a wreck, a ferry route, the clearing of the
+   selected units' commands, and others) pass as yours, lock or no lock.
 
 Options → Keys binds the two actions to other keys (`ai_commander_attack`, `ai_commander_defend`).
 
@@ -77,8 +79,8 @@ In short:
 - **The player's orders.** The engine reports every order the player issues to the interface, whichever way it was
   given. The mod's hook tells the simulation the units, and the simulation holds them.
 - **The locks.** The mod replaces the engine's order functions of the simulation and the orders a platoon and a brain
-  give. An order of the simulation to a held unit is refused; a platoon's order goes to its free units alone. The lists
-  of a brain are not touched: the game's own victory condition reads them too.
+  give. An order of the simulation to a list with held units goes to the others alone; one with none left is refused,
+  and a refusal answers `nil`. The lists of a brain are not touched: the game's own victory condition reads them too.
 - **The areas.** A thread of the simulation sees to them twice a second.
 
 ## What was read on the way (builds of FA Remastered, 2026-12-20 and 2026-12-21)
@@ -120,6 +122,16 @@ In short:
   selection as at a click (never cancelled; the game's own ping pings then too). The mod marks an area only when a
   world view has just heard a left press. A mouse event of this engine has no `ButtonName`: the buttons are
   `event.Modifiers.Left`, `.Right` and `.Middle`.
+- The engine's order functions answer the command they made, and the game's scripts use the answer
+  (`table.insert(commands, IssueFormAggressiveMove(units, ...))` in `IssueMoveAlongRoute`). An order refused with no
+  answer at all killed the thread of an AI platoon in the player's sixth play in a window (2026-12-21, once in 17
+  minutes): a refusal answers `nil` now, and an order to units of which some are held goes to the others.
+- The game carries some orders of the player's out by its own callbacks, which order the units through the
+  simulation's order functions: `Rebuild`, `PersistFerry`, `ClearCommands`, `ValidateAssist`, `AttackMove` and
+  `SelectHighestEngineerAndAssist` in `SimCallbacks.lua`. The mod's wrappers would have refused them for a held unit
+  (a rebuild would have been left behind a dummy repair order). The mod's hook of that file lets these six pass.
+- In this engine an attack-move by the Attack order and a click on the ground is an order of the engine itself (the
+  queue says `Attack`); Alt and a right click is an `AggressiveMove`. Neither goes through the simulation's Lua.
 
 ## The check
 
@@ -132,13 +144,13 @@ on seeing a Commander the player has ordered.
 |---|---|---|
 | `ai_plays.lua` | 3 checks: the player's army is played by the chosen AI; in 130 s an order came to the Commander and a building was made that nobody gave by hand | 4 |
 | `player_order_wins.lua` | 8: the player's order reaches the Commander, the army is not declared defeated while it carries the order, nothing replaces it while it walks, it stands where it was sent, and the AI takes it back once it has stood idle | 8 |
-| `areas.lua` | 40: two attack areas and one defend area marked by keys and clicks (Shift held for the second), each with its marker kept; the order mode ends with the click, and a right click or a changed selection ends it without a mark; the panel under the game's top buttons and centred on them; tanks sent to each area and reaching them; a direct order to one of them kept; the attack areas taken back by the panel's own button, clicked as a player clicks it, and their tanks stopped; the game saved and loaded with the AI, the defend area, its marker and its ring | 4 |
+| `areas.lua` | 43: two attack areas and one defend area marked by keys and clicks (Shift held for the second), each with its marker kept; the order mode ends with the click, and a right click or a changed selection ends it without a mark; the panel under the game's top buttons and centred on them; tanks sent to each area and reaching them; a direct order to one of them kept, an attack-move after it reaching the same tank, and the game's own clearing of the selected units' commands passing the lock; the attack areas taken back by the panel's own button, clicked as a player clicks it, and their tanks stopped; the game saved and loaded with the AI, the defend area, its marker and its ring | 4 |
 
 The two files that take the AI as `/ai <key>` are run a third way, `/ai default`: the lobby's option is left as it
-is, as a player leaves it who has set nothing, and Adaptive is to play by itself (3 and 40 more checks).
+is, as a player leaves it who has set nothing, and Adaptive is to play by itself (3 and 43 more checks).
 
 Read on 2026-12-21 on a Mac, on a build of FA Remastered (`c1fd39f3136b`): each of the eight runs `TEST done: 0
-failed`, 110 checks in all. They run without a window. The program can take its own picture of the moment the areas
+failed`, 116 checks in all. They run without a window. The program can take its own picture of the moment the areas
 stand, without a window too: `--screenshot <file>` with `-- /ai rush /picture 1`. Seen that way on 2026-12-20 at 1920
 by 1080 and at 1512 by 949 (the player's window): the panel under the round buttons at the top centre, its four
 buttons clear of the panel of resources and of the score, and the rings and the markers of the three areas. What the

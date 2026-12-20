@@ -22,3 +22,17 @@ Callbacks.AICommanderClear = function(data)
         State.ClearAreas(army, data.kind)
     end
 end
+
+-- The game carries some orders of the player's out by its own callbacks, which order the units through the simulation's
+-- order functions: inside them the orders are the player's, and the locks stand aside. (Read in the game's SimCallbacks
+-- after the sixth play in a window, 2026-12-21: a locked unit would have kept a dummy order where the callback's own
+-- was refused.) A callback of this list that a later game does not have is left out.
+for _, name in {'PersistFerry', 'ClearCommands', 'Rebuild', 'ValidateAssist', 'AttackMove',
+    'SelectHighestEngineerAndAssist'} do
+    local old = rawget(Callbacks, name)
+    if type(old) == 'function' then
+        Callbacks[name] = function(a, b, c)
+            State.Mine(function() old(a, b, c) end)
+        end
+    end
+end

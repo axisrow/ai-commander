@@ -90,7 +90,12 @@ local function WrapOrders()
             G[name] = function(a, b, c, d)
                 if not mine and AnyLocked() and Locked(a) then
                     refused = refused + 1
-                    return
+                    -- the order goes to the units that are nobody's, as a platoon's does; when there are none, nil is
+                    -- answered, as a function answers nothing to order: the game's scripts use what the engine answers
+                    -- (`table.insert(commands, Issue...(units, ...))`), and an order refused with no answer at all killed
+                    -- the thread of an AI platoon in the sixth play in a window (2026-12-21)
+                    a = type(a) == 'table' and Free(a) or nil
+                    if not a then return nil end
                 end
                 return Call(old, a, b, c, d)
             end
@@ -112,10 +117,10 @@ local function WrapOrders()
                     local issue = free and by[name] or nil
                     if not issue then
                         refused = refused + 1
-                        return
+                        return nil
                     end
                     Mine(function() (orig[issue] or G[issue])(free, a) end)
-                    return
+                    return nil
                 end
                 return Call(old, self, a, b, c)
             end
@@ -128,7 +133,7 @@ local function WrapOrders()
             moho.aibrain_methods[name] = function(self, a, b, c, d)
                 if not mine and AnyLocked() and Locked(a) then
                     refused = refused + 1
-                    return
+                    return nil
                 end
                 return Call(old, self, a, b, c, d)
             end
@@ -143,7 +148,7 @@ local function WrapPicking()
         moho.aibrain_methods.AssignUnitsToPlatoon = function(self, platoon, units, use, formation)
             if not mine and AnyLocked() then
                 units = Free(units)
-                if not units then return end
+                if not units then return nil end
             end
             return assign(self, platoon, units, use, formation)
         end
