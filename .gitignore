@@ -1,1 +1,4 @@
 .DS_Store
+
+# saved games kept for the checks: too big for GitHub (100 MB is its limit for a file)
+tests/fixtures/
