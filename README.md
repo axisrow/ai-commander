@@ -129,7 +129,8 @@ In short:
 - The game carries some orders of the player's out by its own callbacks, which order the units through the
   simulation's order functions: `Rebuild`, `PersistFerry`, `ClearCommands`, `ValidateAssist`, `AttackMove` and
   `SelectHighestEngineerAndAssist` in `SimCallbacks.lua`. The mod's wrappers would have refused them for a held unit
-  (a rebuild would have been left behind a dummy repair order). The mod's hook of that file lets these six pass.
+  (a rebuild would have been left behind a dummy repair order). The mod's hook of that file lets these six pass,
+  along with `CopyOrders`, `DistributeOrders` and `LoadIntoTransports` when present in FAF.
 - In this engine an attack-move by the Attack order and a click on the ground is an order of the engine itself (the
   queue says `Attack`); Alt and a right click is an `AggressiveMove`. Neither goes through the simulation's Lua.
 

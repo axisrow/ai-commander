@@ -394,12 +394,22 @@ function OnBrainCreated(brain, name, given)
     LOG('AI Commander: the army ' .. tostring(name) .. ' is played by ' .. key)
 end
 
+-- Resolve ownership in the simulation, as SecureUnits does in FAF.
+local function CanOrder(unit)
+    if not unit or not unit.IsUnitState or unit:IsDead() then return false end
+    local army = unit.Army or (unit.GetArmy and unit:GetArmy())
+    if not army then return false end
+    if OkayToMessWithArmy then return OkayToMessWithArmy(army) end
+    return GetCurrentCommandSourceArmy and army == GetCurrentCommandSourceArmy()
+end
+
 -- the interface tells the units the player has just ordered: they are the player's from now on; one that was kept in
 -- an area leaves it
 function PlayerOrdered(ids)
-    for _, id in ids or {} do
-        local u = GetEntityById(id)
-        if u then
+    if type(ids) ~= 'table' then return end
+    for _, id in ids do
+        local u = type(id) == 'number' and GetEntityById(id)
+        if CanOrder(u) then
             held[u] = 0
             local area = areaOf[u]
             if area then

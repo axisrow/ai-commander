@@ -116,6 +116,6 @@ ForkThread(function()
     if changelog.IsOpen() then changelog.CloseChangelogDialog() WaitFrames(3) end
     if GUI and GUI.launchGameButton then clickOn(GUI.launchGameButton) end
     WaitSeconds(120)
-    LOG("TEST FAIL Launch Game did not start the game")
+    check("Launch Game starts the game", false, true)
     Finish()
 end)

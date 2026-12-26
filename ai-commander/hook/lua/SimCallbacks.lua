@@ -4,7 +4,7 @@ local State = import('/mods/ai-commander/lua/state.lua')
 
 -- the units the player has just ordered
 Callbacks.AICommanderOrdered = function(data)
-    State.PlayerOrdered(data.units)
+    if type(data) == 'table' then State.PlayerOrdered(data.units) end
 end
 
 -- an area to attack or to defend, pointed at on the ground
@@ -28,7 +28,7 @@ end
 -- after the sixth play in a window, 2026-12-21: a locked unit would have kept a dummy order where the callback's own
 -- was refused.) A callback of this list that a later game does not have is left out.
 for _, name in {'PersistFerry', 'ClearCommands', 'Rebuild', 'ValidateAssist', 'AttackMove',
-    'SelectHighestEngineerAndAssist'} do
+    'SelectHighestEngineerAndAssist', 'CopyOrders', 'DistributeOrders', 'LoadIntoTransports'} do
     local old = rawget(Callbacks, name)
     if type(old) == 'function' then
         Callbacks[name] = function(a, b, c)

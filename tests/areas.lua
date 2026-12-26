@@ -422,8 +422,8 @@ if rawget(_G, "SessionIsActive") and SessionIsActive() then
                 SetFrontEndData(kData, {failed = failed})
                 ExitGame()
                 WaitSeconds(60)
+                check("the main menu is reached after the game", false, true)
             end
-            LOG("TEST FAIL the main menu was not reached after the game")
         end
         Finish()
     end)
@@ -434,12 +434,13 @@ ForkThread(function()
     WaitSeconds(3)
     local saved = GetFrontEndData(kData)
     if saved and saved.failed ~= nil then
+        failed = saved.failed
         -- back from the saved game: it is loaded from the main menu
         local ok, code, text = LoadSavedGame(File("AreasTest"))
         check("the game saved with the areas loads", ok and true or tostring(code) .. " " .. tostring(text), true)
         if not ok then return Finish() end
         WaitSeconds(90)
-        LOG("TEST FAIL the main menu was not left for the loaded game")
+        check("the main menu is left for the loaded game", false, true)
         return Finish()
     end
     local key = Arg("/ai") or "rush"
@@ -459,6 +460,6 @@ ForkThread(function()
     if changelog.IsOpen() then changelog.CloseChangelogDialog() WaitFrames(3) end
     if GUI and GUI.launchGameButton then clickOn(GUI.launchGameButton) end
     WaitSeconds(120)
-    LOG("TEST FAIL Launch Game did not start the game")
+    check("Launch Game starts the game", false, true)
     Finish()
 end)

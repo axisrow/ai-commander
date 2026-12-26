@@ -1,9 +1,12 @@
 -- Run from the repository root with texlua tests/state.lua (Lua 5.3).
 -- Use ordinary Lua iterators for FA's direct table iteration.
-local file = assert(io.open('ai-commander/lua/state.lua'))
-local source = file:read('*a')
-file:close()
-source = source:gsub('(for [^\n]- in )(.-) do', '%1pairs(%2) do')
+local function run(path)
+    local file = assert(io.open(path))
+    local source = file:read('*a')
+    file:close()
+    source = source:gsub('(for [^\n]- in )(.-) do', '%1pairs(%2) do')
+    assert(load(source, '@' .. path))()
+end
 table.getn = function(t) return #t end
 function getfenv() return _G end
 
@@ -26,7 +29,8 @@ IssuePatrol = record('IssuePatrol')
 IssueClearCommands = record('clear')
 IssueAggressiveMove = record('attack')
 
-assert(load(source, '@state.lua'))()
+IssueTransportLoad = record('load')
+run('ai-commander/lua/state.lua')
 OnBrainCreated(brain, 'test')
 local failed, total = 0, 0
 local function check(name, got, expected)
@@ -117,5 +121,56 @@ Step(1, brain, areas[1])
 check('new assignment preserved', areaOf[mid], other)
 ClearAreas(1, 'attack')
 check('area cleared', areaOf[busy], nil)
+-- A direct order may affect only units the command source controls.
+function import() return _G end
+local function unit(army)
+    return {Army = army, IsDead = function() return false end, IsUnitState = function() return false end}
+end
+local own, other = unit(1), unit(2)
+local zone = {units = {own, other}}
+areaOf[own], areaOf[other] = zone, zone
+local dead, prop = unit(1), {Army = 1}
+function dead:IsDead() return true end
+function GetEntityById(id) return ({own, other, dead, prop})[id] end
+function OkayToMessWithArmy(army) return army == 1 end
+Callbacks = {}
+local orders = {CopyOrders = 'IssueMove', DistributeOrders = 'IssueMove', LoadIntoTransports = 'IssueTransportLoad'}
+for name, issue in pairs(orders) do
+    Callbacks[name] = function(data, units)
+        IssueClearCommands(units)
+        _G[issue](units, data.Target)
+    end
+end
+run('ai-commander/hook/lua/SimCallbacks.lua')
+Callbacks.AICommanderOrdered(nil)
+Callbacks.AICommanderOrdered({units = 1})
+Callbacks.AICommanderOrdered({units = {1, 2, 3, 4, 5, '2'}})
+check('dead ignored', held[dead], nil)
+check('non-unit ignored', held[prop], nil)
+check('own held', held[own], 0)
+check('own released', areaOf[own], nil)
+check('foreign untouched', held[other], nil)
+check('foreign area', areaOf[other], zone)
+check('foreign membership', zone.units[1], other)
+for name, issue in pairs(orders) do
+    calls = {}
+    local before = refused
+    Callbacks[name]({Target = target}, {own})
+    check(name .. ' commands', #calls, 2)
+    check(name .. ' clear', (calls[1] or {})[1], 'clear')
+    check(name .. ' order', (calls[2] or {})[1], issue == 'IssueMove' and 'IssueMove' or 'load')
+    check(name .. ' target', (calls[2] or {})[3], target)
+    check(name .. ' refusals', refused, before)
+    check(name .. ' AI still blocked', IssueMove({own}, target), nil)
+end
+-- A build without the FAF permission helper can still identify the issuing army.
+OkayToMessWithArmy = nil
+function GetCurrentCommandSourceArmy() return 1 end
+held[own], own.Army = nil, nil
+function own:GetArmy() return 1 end
+Callbacks.AICommanderOrdered({units = {1, 2}})
+check('source army accepted', held[own], 0)
+check('other army rejected', held[other], nil)
+check('other area preserved', areaOf[other], zone)
 print(total .. ' checks, ' .. failed .. ' failed')
 assert(failed == 0)
