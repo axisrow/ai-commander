@@ -58,22 +58,27 @@ local function AnyLocked()
     return next(held) ~= nil or next(areaOf) ~= nil
 end
 
+-- A builder can itself be a table. Its fields are not a list of units.
+local function UnitLocked(unit)
+    return held[unit] ~= nil or areaOf[unit] ~= nil
+end
+
 -- is any of the units locked, by the player's order or by an area? (a list of units, or one unit)
 function Locked(units)
+    if UnitLocked(units) then return true end
     if type(units) == 'table' then
         for _, u in units do
-            if held[u] or areaOf[u] then return true end
+            if UnitLocked(u) then return true end
         end
-        return false
     end
-    return units ~= nil and (held[units] ~= nil or areaOf[units] ~= nil)
+    return false
 end
 
 -- the units of a list that are not locked: a new list, or nil when there are none
 local function Free(units)
     local free, n = {}, 0
     for _, u in units or {} do
-        if not held[u] and not areaOf[u] then
+        if not UnitLocked(u) then
             n = n + 1
             free[n] = u
         end
@@ -103,24 +108,45 @@ local function WrapOrders()
     end
     -- a platoon's order goes to its free units alone when some of them are locked: the usual ones are given again to
     -- those by the engine's functions; the rest are refused while any unit of the platoon is locked
-    local by = {MoveToLocation = 'IssueMove', AggressiveMoveToLocation = 'IssueAggressiveMove', Patrol = 'IssueMove',
-        AttackTarget = 'IssueAttack', Stop = 'IssueStop'}
+    local by = {MoveToLocation = 'IssueMove', AggressiveMoveToLocation = 'IssueAggressiveMove', Patrol = 'IssuePatrol',
+        AttackTarget = 'IssueAttack', GuardTarget = 'IssueGuard', Stop = 'IssueStop'}
     local platoons = moho.platoon_methods
     for _, name in {'MoveToLocation', 'AggressiveMoveToLocation', 'Patrol', 'AttackTarget', 'Stop', 'MoveToTarget',
         'GuardTarget', 'FerryToLocation', 'UseFerryBeacon', 'UseTeleporter', 'LoadUnits', 'UnloadAllAtLocation',
         'UnloadUnitsAtLocation'} do
-        local old = platoons[name]
+        local method = name
+        local old = platoons[method]
         if Callable(old) then
-            platoons[name] = function(self, a, b, c)
-                if not mine and AnyLocked() and Locked(self:GetPlatoonUnits()) then
-                    local free = Free(self:GetPlatoonUnits())
-                    local issue = free and by[name] or nil
-                    if not issue then
-                        refused = refused + 1
+            platoons[method] = function(self, a, b, c)
+                if not mine and AnyLocked() then
+                    -- Stop takes only a squad; MoveToLocation takes a transport flag before it.
+                    local squad = b
+                    if method == 'Stop' then squad = a
+                    elseif method == 'MoveToLocation' or method == 'MoveToTarget' then squad = c
+                    elseif not by[method] then squad = nil end
+                    local units
+                    if squad and Callable(self.GetSquadUnits) then
+                        units = self:GetSquadUnits(squad)
+                    else
+                        units = self:GetPlatoonUnits()
+                        -- Without squad membership we cannot safely redirect to a subset.
+                        if squad and Locked(units) then
+                            refused = refused + 1
+                            return nil
+                        end
+                    end
+                    if Locked(units) then
+                        local issue = by[method]
+                        local f = issue and (orig[issue] or G[issue])
+                        local free = f and Free(units)
+                        if not free then
+                            refused = refused + 1
+                            return nil
+                        end
+                        if method == 'Stop' then f(free) else f(free, a) end
+                        -- An Issue command is not a platoon command handle.
                         return nil
                     end
-                    Mine(function() (orig[issue] or G[issue])(free, a) end)
-                    return nil
                 end
                 return Call(old, self, a, b, c)
             end
@@ -131,7 +157,7 @@ local function WrapOrders()
         local old = moho.aibrain_methods[name]
         if Callable(old) then
             moho.aibrain_methods[name] = function(self, a, b, c, d)
-                if not mine and AnyLocked() and Locked(a) then
+                if not mine and UnitLocked(a) then
                     refused = refused + 1
                     return nil
                 end
@@ -247,7 +273,10 @@ function Step(army, brain, own)
         for _, area in own[kind] do
             for i = table.getn(area.units), 1, -1 do
                 local u = area.units[i]
-                if u:IsDead() or areaOf[u] ~= area then table.remove(area.units, i) end
+                if u:IsDead() or areaOf[u] ~= area then
+                    if areaOf[u] == area then areaOf[u] = nil end
+                    table.remove(area.units, i)
+                end
             end
             for _, u in area.units do
                 if Idle(u) then Employ(area, u, false) end
@@ -263,11 +292,13 @@ function Step(army, brain, own)
                     end
                 end
                 local best, bestFrom, bestAt, bestDistance = nil, nil, nil, nil
-                for _, list in lists do
+                for priority = 1, 2 do
+                    local list = lists[priority]
                     for i, u in list do
                         local d = Distance(u, area)
                         if not bestDistance or d < bestDistance then best, bestFrom, bestAt, bestDistance = u, list, i, d end
                     end
+                    if best then break end
                 end
                 if not best then break end
                 table.remove(bestFrom, bestAt)
